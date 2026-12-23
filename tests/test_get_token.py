@@ -13,6 +13,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.parse
 from pathlib import Path
 from unittest import mock
 
@@ -135,6 +136,108 @@ class MainTests(TokenTestCase):
         with self.assertRaises(SystemExit):
             self.run_main("--revoke")
         self.assertTrue(self.cache.exists())
+
+
+def reply(payload):
+    return io.BytesIO(json.dumps(payload).encode())
+
+
+DEVICE_CODE = {"device_code": "DEVICE", "user_code": "ABCD-1234", "interval": 0,
+               "verification_uri": "https://github.com/login/device"}
+
+
+class TwoStepTests(TokenTestCase):
+    def start(self, *args):
+        self.urlopen.return_value = reply(DEVICE_CODE)
+        return self.run_main("--start", *args)
+
+    def test_start_shows_code_and_returns_without_polling(self):
+        self.assertEqual(self.start(), "")
+        self.urlopen.assert_called_once()
+        self.assertIn("ABCD-1234", self.stderr.getvalue())
+        self.assertNotIn("DEVICE", self.stderr.getvalue())
+        pending = Path(f"{self.cache}.pending")
+        self.assertEqual(stat.S_IMODE(pending.stat().st_mode), 0o600)
+
+    def test_wait_caches_token_without_printing_it(self):
+        self.start()
+        self.urlopen.side_effect = [reply({"error": "authorization_pending"}),
+                                    reply({"access_token": "fake"})]
+        self.assertEqual(self.run_main("--wait"), "")
+        self.assertEqual(self.cache.read_text(), "fake")
+        self.assertEqual(os.listdir(self.dir), ["token"])
+
+    def test_denied_wait_discards_pending_code(self):
+        self.start()
+        self.urlopen.return_value = reply({"error": "access_denied"})
+        with self.assertRaises(SystemExit):
+            self.run_main("--wait")
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_network_error_keeps_pending_code(self):
+        self.start()
+        self.urlopen.side_effect = urllib.error.URLError("offline")
+        with self.assertRaises(urllib.error.URLError):
+            self.run_main("--wait")
+        self.assertEqual(os.listdir(self.dir), ["token.pending"])
+
+    def test_wait_without_start_fails(self):
+        with self.assertRaises(SystemExit):
+            self.run_main("--wait")
+        self.urlopen.assert_not_called()
+
+    def test_start_with_usable_token_requests_nothing(self):
+        get_token._save_token("fake")
+        self.run_main("--start")
+        self.assertEqual(self.urlopen.call_args.args[0].full_url, get_token.USER_URL)
+        self.assertEqual(os.listdir(self.dir), ["token"])
+
+
+class WorkflowTokenTests(TokenTestCase):
+    def setUp(self):
+        super().setUp()
+        self.workflow = Path(f"{self.cache}_workflow")
+
+    def save_both(self):
+        get_token._save_token("narrow")
+        get_token._save_token("broad", str(self.workflow))
+
+    def test_scope_is_requested_only_with_the_flag(self):
+        for args, scope in (((), "repo"), (("--workflow",), "repo workflow")):
+            self.urlopen.return_value = reply(DEVICE_CODE)
+            self.run_main("--start", *args)
+            sent = urllib.parse.parse_qs(self.urlopen.call_args.args[0].data.decode())
+            self.assertEqual(sent["scope"], [scope])
+
+    def test_tokens_are_cached_separately(self):
+        self.save_both()
+        self.assertEqual(self.run_main(), "narrow")
+        self.assertEqual(self.run_main("--workflow"), "broad")
+
+    def test_revoke_workflow_keeps_the_narrow_token(self):
+        self.save_both()
+        self.run_main("--revoke", "--workflow")
+        sent = json.loads(self.urlopen.call_args.args[0].data)
+        self.assertEqual(sent, {"credentials": ["broad"]})
+        self.assertEqual(os.listdir(self.dir), ["token"])
+
+    def test_revoke_and_clear_cover_both_tokens(self):
+        self.save_both()
+        self.run_main("--revoke")
+        sent = json.loads(self.urlopen.call_args.args[0].data)
+        self.assertEqual(sent, {"credentials": ["narrow", "broad"]})
+        self.assertEqual(os.listdir(self.dir), [])
+        self.save_both()
+        self.run_main("--clear")
+        self.assertEqual(os.listdir(self.dir), [])
+
+    def test_mistyped_option_prints_no_token(self):
+        get_token._save_token("fake")
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["get_token.py", "--stat"]), \
+                contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
+            get_token.main()
+        self.assertEqual(out.getvalue(), "")
 
 
 @unittest.skipUnless(shutil.which("git"), "git is not installed")

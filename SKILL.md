@@ -56,6 +56,56 @@ be completed (network error, rate limit), the cached token is returned.
 
 ---
 
+## Agents: authorize in two steps
+
+If your agent shows command output only after the command ends, the user never
+sees the code while the script above is waiting, and a sandbox may kill a
+background copy. Use two separate commands instead. Neither prints the token.
+
+1. Request a code. The command returns at once:
+
+   ```bash
+   python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --start
+   ```
+
+2. Show the user the URL and code, then **end your turn** and wait for them to
+   say they have authorized.
+3. Collect the token:
+
+   ```bash
+   python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --wait
+   ```
+
+4. Use it with `TOKEN=$(...)` as shown below.
+
+If `--start` reports that you are already authorized, skip to step 4. If
+`--wait` is cut off by a command timeout or a network error, run it again; the
+code stays pending until it expires.
+
+---
+
+## Push workflow files
+
+GitHub rejects a push that creates or changes `.github/workflows/` unless the
+token has the `workflow` scope. Add `--workflow` to request it, only when a
+push needs it:
+
+```bash
+python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --start --workflow
+# user authorizes
+python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --wait --workflow
+TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --workflow)
+```
+
+This token is cached separately, so other calls keep using the `repo`-only one.
+Revoke it when the push is done:
+
+```bash
+python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --revoke --workflow
+```
+
+---
+
 ## Use the token for git push / pull
 
 ```bash
@@ -101,7 +151,8 @@ python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --status
 
 ## Clear the session token (logout)
 
-Delete the local cache only. **The token stays valid on GitHub.**
+Delete the local caches only. **The tokens stay valid on GitHub.** Add
+`--workflow` to clear only that token.
 
 ```bash
 python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --clear
@@ -111,9 +162,9 @@ python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --clear
 
 ## Revoke the token
 
-Invalidate the cached token on GitHub and delete the cache, for example when
-it may have leaked. This cannot be undone, and GitHub notifies the account
-owner.
+Invalidate the cached tokens on GitHub and delete the caches, for example when
+one may have leaked. This cannot be undone, and GitHub notifies the account
+owner. Add `--workflow` to revoke only that token.
 
 ```bash
 python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --revoke
@@ -125,7 +176,9 @@ GitHub only acknowledges the request and processes it afterwards.
 
 ## Notes
 
-- The cache file is `/tmp/.pi_github_token` (mode 0600).
+- The cache files are `/tmp/.pi_github_token` and, for `--workflow`,
+  `/tmp/.pi_github_token_workflow` (mode 0600). A `.pending` file next to them
+  holds the device code between `--start` and `--wait`.
 - The intended session boundary is a reboot, but not every system empties
   `/tmp` then. Run `--clear` or `--revoke` when you need the token gone.
 - The `repo` scope grants read and write access to every repository the account
