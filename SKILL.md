@@ -1,0 +1,98 @@
+---
+name: github-auth
+description: Obtain a session-scoped GitHub OAuth token via Device Flow (browser URL + code). Use this skill whenever a GitHub personal access token is needed — for git push/pull over HTTPS, GitHub API calls, or any operation requiring GitHub credentials. The token is cached in /tmp for the lifetime of the OS session (cleared on reboot), so Device Flow runs at most once per session.
+compatibility: Requires Python 3 and internet access to github.com. No extra packages needed.
+---
+
+# GitHub Auth — Device Flow
+
+Provides a session-cached GitHub OAuth token without requiring a pre-configured Personal Access Token.
+
+## When to use
+
+- `git push` / `git pull` over HTTPS needs credentials
+- GitHub REST or GraphQL API calls need a Bearer token
+- Any task that says "authenticate with GitHub"
+
+---
+
+## Get a token (runs Device Flow on first call, returns cached token on subsequent calls)
+
+```bash
+TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
+```
+
+**All human-readable output goes to stderr** (the Pi terminal shows it).  
+**Only the raw token is written to stdout**, so `$TOKEN` captures it cleanly.
+
+On first call the script will print:
+
+```
+============================================================
+  🌐  Open in browser : https://github.com/login/device
+  🔑  Enter code      : XXXX-XXXX
+============================================================
+  ⏳  Code valid for 899s — polling…
+```
+
+Wait for the user to complete authorization in the browser.  The script
+blocks and polls automatically.  When authorization succeeds it prints
+`✅  Authorization successful.` and the token is both returned and cached.
+
+On subsequent calls within the same session it prints:
+
+```
+ℹ️   Reusing cached GitHub token (ghp_ab…cdef)
+```
+
+and returns the cached value immediately — **no browser action needed**.
+
+---
+
+## Use the token for git push / pull
+
+```bash
+TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
+REPO_PATH=$(git remote get-url origin | sed 's|https://github.com/||')
+git push "https://${TOKEN}@github.com/${REPO_PATH}" <branch>
+git push "https://${TOKEN}@github.com/${REPO_PATH}" <tagname>
+```
+
+Never store the token in the remote URL permanently; always inject it
+at call time from the variable.
+
+---
+
+## Use the token for GitHub API calls
+
+```bash
+TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
+curl -s -H "Authorization: Bearer $TOKEN" https://api.github.com/user
+```
+
+---
+
+## Check cache status (no auth triggered)
+
+```bash
+python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --status
+```
+
+---
+
+## Clear the session token (logout)
+
+```bash
+python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --clear
+```
+
+---
+
+## Notes
+
+- The cache file is `/tmp/.pi_github_token` (mode 0600).
+- `/tmp` is cleared on reboot — this is the intended session boundary.
+- The OAuth App used is the public GitHub CLI app (`178c6fc778ccc68e1d6a`),
+  which supports Device Flow with `repo` scope.
+- GitHub OAuth tokens do not expire unless explicitly revoked.
+- Never echo `$TOKEN` in logs; always redact when showing command output.
