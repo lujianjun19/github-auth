@@ -47,6 +47,10 @@ On subsequent calls within the same session it prints:
 
 and returns the cached value immediately — **no browser action needed**.
 
+Before reusing it, the script checks the token against the GitHub API. If GitHub
+rejects it (HTTP 401, e.g. revoked), Device Flow runs again. If the check cannot
+be completed (network error, rate limit), the cached token is returned.
+
 ---
 
 ## Use the token for git push / pull
@@ -110,5 +114,6 @@ GitHub only acknowledges the request and processes it afterwards.
 - `/tmp` is cleared on reboot — this is the intended session boundary.
 - The OAuth App used is the public GitHub CLI app (`178c6fc778ccc68e1d6a`),
   which supports Device Flow with `repo` scope.
-- GitHub OAuth tokens do not expire unless explicitly revoked.
+- GitHub OAuth tokens have no fixed lifetime, but can be revoked; a rejected
+  cached token is replaced automatically.
 - Never echo `$TOKEN` in logs; always redact when showing command output.

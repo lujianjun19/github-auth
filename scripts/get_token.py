@@ -16,6 +16,7 @@ then saves the token.  Subsequent calls return the cached token instantly.
 
 import sys
 import os
+import http.client
 import json
 import stat
 import tempfile
@@ -32,6 +33,7 @@ TOKEN_FILE  = "/tmp/.pi_github_token"  # session lifetime (cleared on reboot)
 DEVICE_URL  = "https://github.com/login/device/code"
 TOKEN_URL   = "https://github.com/login/oauth/access_token"
 REVOKE_URL  = "https://api.github.com/credentials/revoke"
+USER_URL    = "https://api.github.com/user"
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -111,6 +113,19 @@ def _revoke_token() -> None:
     _clear_token()
 
 
+def _is_rejected(token: str) -> bool:
+    """True only on HTTP 401; network errors and other statuses keep the token."""
+    req = urllib.request.Request(
+        USER_URL, headers={"Authorization": f"Bearer {token}"})
+    try:
+        urllib.request.urlopen(req, timeout=15).close()
+    except urllib.error.HTTPError as e:
+        return e.code == 401
+    except (OSError, http.client.HTTPException):
+        pass
+    return False
+
+
 def _device_flow() -> str:
     """Run Device Authorization Flow; block until authorized. Returns token."""
     print("🔐 Requesting device code from GitHub...", file=sys.stderr)
@@ -187,6 +202,10 @@ def main() -> None:
         return
 
     tok = _load_cached()
+    if tok and _is_rejected(tok):
+        print("⚠️   GitHub rejected the cached token; authorizing again.", file=sys.stderr)
+        tok = None
+
     if tok:
         print("ℹ️   Reusing cached GitHub token.", file=sys.stderr)
     else:
