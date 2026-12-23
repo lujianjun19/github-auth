@@ -36,7 +36,7 @@ import urllib.parse
 CLIENT_ID   = "178c6fc778ccc68e1d6a"
 SCOPE       = "repo"
 WORKFLOW_SCOPE = "repo workflow"  # only with --workflow, cached separately
-TOKEN_FILE  = "/tmp/.pi_github_token"  # lasts until /tmp is cleaned
+TOKEN_FILE  = "/tmp/.github_auth_token"  # lasts until /tmp is cleaned
 DEVICE_URL  = "https://github.com/login/device/code"
 TOKEN_URL   = "https://github.com/login/oauth/access_token"
 REVOKE_URL  = "https://api.github.com/credentials/revoke"
@@ -91,7 +91,7 @@ def _save_token(token: str, path: str | None = None) -> None:
     # mkstemp creates a new 0600 file; the rename is atomic and replaces
     # the path itself instead of following a symlink.
     path = path or TOKEN_FILE
-    fd, tmp = tempfile.mkstemp(prefix=".pi_github_token.",
+    fd, tmp = tempfile.mkstemp(prefix=".github_auth_token.",
                                dir=os.path.dirname(path))
     try:
         with os.fdopen(fd, "w") as f:

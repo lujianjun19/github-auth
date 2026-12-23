@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - `SKILL.md` no longer assumes an agent-specific install path.
+- The cache file is now `/tmp/.github_auth_token`.
 - Unknown options are now an error instead of printing the token.
 - A cached token that GitHub rejects triggers Device Flow again.
 - The git example supplies the token through a temporary credential helper.

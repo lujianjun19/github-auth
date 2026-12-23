@@ -184,8 +184,8 @@ GitHub only acknowledges the request and processes it afterwards.
 
 ## Notes
 
-- The cache files are `/tmp/.pi_github_token` and, for `--workflow`,
-  `/tmp/.pi_github_token_workflow` (mode 0600). A `.pending` file next to them
+- The cache files are `/tmp/.github_auth_token` and, for `--workflow`,
+  `/tmp/.github_auth_token_workflow` (mode 0600). A `.pending` file next to them
   holds the device code between `--start` and `--wait`.
 - The intended session boundary is a reboot, but not every system empties
   `/tmp` then. Run `--clear` or `--revoke` when you need the token gone.

@@ -13,11 +13,11 @@ Only the latest commit on `main` is supported.
 
 - The token has the `repo` scope: read and write access to every repository the
   account can reach, including private ones.
-- It is stored unencrypted in `/tmp/.pi_github_token`, mode 0600. Other users
+- It is stored unencrypted in `/tmp/.github_auth_token`, mode 0600. Other users
   cannot read it; any process running as you, and root, can.
 - `--workflow` requests an additional token that can also change GitHub Actions
   workflows, which run with the repository's secrets. It is cached in
-  `/tmp/.pi_github_token_workflow`; revoke it once you are done.
+  `/tmp/.github_auth_token_workflow`; revoke it once you are done.
 - Between `--start` and `--wait`, a `.pending` file holds the device code.
   Whoever reads it can collect the token once you authorize.
 - Authorization uses the public OAuth client ID of GitHub CLI, so GitHub shows
