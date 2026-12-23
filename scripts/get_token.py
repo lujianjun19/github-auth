@@ -16,6 +16,8 @@ then saves the token.  Subsequent calls return the cached token instantly.
 import sys
 import os
 import json
+import stat
+import tempfile
 import time
 import urllib.request
 import urllib.parse
@@ -38,19 +40,44 @@ def _post(url: str, payload: dict) -> dict:
 
 
 def _load_cached() -> str | None:
-    """Return the cached token, or None if not present."""
+    """Return the cached token, or None if not present.
+
+    TOKEN_FILE is a predictable name in a shared directory, so only a private
+    regular file owned by the current user is trusted; anything else aborts.
+    """
     try:
-        with open(TOKEN_FILE) as f:
-            tok = f.read().strip()
-            return tok if tok else None
+        fd = os.open(TOKEN_FILE, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
         return None
+    except OSError as e:  # symlink, or another user's private file
+        _refuse(e.strerror)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_mode & 0o077:
+            _refuse("not a private regular file owned by you")
+        return os.read(fd, 4096).decode().strip() or None
+    finally:
+        os.close(fd)
+
+
+def _refuse(reason: str):
+    print(f"❌  Refusing to use {TOKEN_FILE}: {reason}. Remove it and retry.",
+          file=sys.stderr)
+    sys.exit(1)
 
 
 def _save_token(token: str) -> None:
-    with open(TOKEN_FILE, "w") as f:
-        f.write(token)
-    os.chmod(TOKEN_FILE, 0o600)
+    # mkstemp creates a new 0600 file; the rename is atomic and replaces
+    # TOKEN_FILE itself instead of following a symlink.
+    fd, tmp = tempfile.mkstemp(prefix=".pi_github_token.",
+                               dir=os.path.dirname(TOKEN_FILE))
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(token)
+        os.replace(tmp, TOKEN_FILE)
+    except BaseException:
+        os.unlink(tmp)
+        raise
 
 
 def _clear_token() -> None:
