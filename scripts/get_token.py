@@ -8,8 +8,8 @@ Usage:
   python3 get_token.py --revoke   # revoke the token on GitHub, then delete it
   python3 get_token.py --status   # show cache state without triggering auth
 
-Token is cached in TOKEN_FILE for the lifetime of the OS session (/tmp is
-cleared on reboot).  On first call the script runs the Device Flow, shows
+Token is cached in TOKEN_FILE until /tmp is cleaned (usually at reboot, but
+that depends on the system).  On first call the script runs the Device Flow, shows
 the user the verification URL + code, polls until authorization completes,
 then saves the token.  Subsequent calls return the cached token instantly.
 """
@@ -29,7 +29,7 @@ import urllib.parse
 # GitHub CLI's public OAuth App — supports device flow with repo scope.
 CLIENT_ID   = "178c6fc778ccc68e1d6a"
 SCOPE       = "repo"
-TOKEN_FILE  = "/tmp/.pi_github_token"  # session lifetime (cleared on reboot)
+TOKEN_FILE  = "/tmp/.pi_github_token"  # lasts until /tmp is cleaned
 DEVICE_URL  = "https://github.com/login/device/code"
 TOKEN_URL   = "https://github.com/login/oauth/access_token"
 REVOKE_URL  = "https://api.github.com/credentials/revoke"
@@ -115,8 +115,9 @@ def _revoke_token() -> None:
 
 def _is_rejected(token: str) -> bool:
     """True only on HTTP 401; network errors and other statuses keep the token."""
-    req = urllib.request.Request(
-        USER_URL, headers={"Authorization": f"Bearer {token}"})
+    req = urllib.request.Request(USER_URL)
+    # Unredirected: never forward the token to wherever a redirect points.
+    req.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
         urllib.request.urlopen(req, timeout=15).close()
     except urllib.error.HTTPError as e:

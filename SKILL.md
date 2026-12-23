@@ -1,7 +1,7 @@
 ---
 name: github-auth
-description: Obtain a session-scoped GitHub OAuth token via Device Flow (browser URL + code). Use this skill whenever a GitHub personal access token is needed — for git push/pull over HTTPS, GitHub API calls, or any operation requiring GitHub credentials. The token is cached in /tmp for the lifetime of the OS session (cleared on reboot), so Device Flow runs at most once per session.
-compatibility: Requires Python 3 and internet access to github.com. No extra packages needed.
+description: Obtain a session-scoped GitHub OAuth token via Device Flow (browser URL + code). Use this skill whenever a GitHub personal access token is needed — for git push/pull over HTTPS, GitHub API calls, or any operation requiring GitHub credentials. The token is cached in /tmp, so Device Flow normally runs once until /tmp is cleaned or the token is revoked.
+compatibility: Requires Linux or macOS, Python 3.10+ and internet access to github.com. No extra Python packages needed.
 ---
 
 # GitHub Auth — Device Flow
@@ -24,6 +24,9 @@ TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
 
 **All human-readable output goes to stderr** (the Pi terminal shows it).  
 **Only the raw token is written to stdout**, so `$TOKEN` captures it cleanly.
+
+**Always capture stdout as shown.** Running the script bare prints the token,
+which in an agent session puts it into the conversation log.
 
 On first call the script will print:
 
@@ -79,8 +82,12 @@ Use the same prefix for `pull`, `fetch` and `ls-remote`.
 
 ```bash
 TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
-curl -s -H "Authorization: Bearer $TOKEN" https://api.github.com/user
+printf 'Authorization: Bearer %s\n' "$TOKEN" |
+  curl -s -H @- https://api.github.com/user
 ```
+
+The header is passed on stdin, so the token does not show up in the process
+list.
 
 ---
 
@@ -119,7 +126,10 @@ GitHub only acknowledges the request and processes it afterwards.
 ## Notes
 
 - The cache file is `/tmp/.pi_github_token` (mode 0600).
-- `/tmp` is cleared on reboot — this is the intended session boundary.
+- The intended session boundary is a reboot, but not every system empties
+  `/tmp` then. Run `--clear` or `--revoke` when you need the token gone.
+- The `repo` scope grants read and write access to every repository the account
+  can reach, and any process running as your user can read the cache file.
 - The OAuth App used is the public GitHub CLI app (`178c6fc778ccc68e1d6a`),
   which supports Device Flow with `repo` scope.
 - GitHub OAuth tokens have no fixed lifetime, but can be revoked; a rejected

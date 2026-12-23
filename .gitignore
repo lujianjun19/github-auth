@@ -1,2 +1,10 @@
 __pycache__/
 *.pyc
+
+# Credentials must never be committed
+.env
+.env.*
+*.token
+.pi_github_token*
+*.pem
+*.key
