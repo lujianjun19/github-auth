@@ -1,0 +1,2 @@
+# LF everywhere, so a Windows checkout still runs under WSL.
+* text=auto eol=lf
