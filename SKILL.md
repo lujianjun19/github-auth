@@ -56,14 +56,22 @@ be completed (network error, rate limit), the cached token is returned.
 ## Use the token for git push / pull
 
 ```bash
-TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
-REPO_PATH=$(git remote get-url origin | sed 's|https://github.com/||')
-git push "https://${TOKEN}@github.com/${REPO_PATH}" <branch>
-git push "https://${TOKEN}@github.com/${REPO_PATH}" <tagname>
+TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py) &&
+TOKEN="$TOKEN" GIT_TERMINAL_PROMPT=0 timeout 120 git \
+  -c credential.helper= \
+  -c 'credential.https://github.com.helper=!f() { echo username=x-access-token; echo "password=$TOKEN"; }; f' \
+  push origin <branch-or-tag>
 ```
 
-Never store the token in the remote URL permanently; always inject it
-at call time from the variable.
+Use the same prefix for `pull`, `fetch` and `ls-remote`.
+
+- `-c credential.helper=` disables the configured helpers, so none of them
+  prompts or stores the token.
+- The inline helper reads the token from the environment, keeping it out of the
+  command line and the remote URL, and answers only for `https://github.com`.
+- `GIT_TERMINAL_PROMPT=0` and `timeout` make git fail instead of hanging.
+- If `origin` is an SSH remote, replace it with
+  `https://github.com/OWNER/REPO.git`.
 
 ---
 
