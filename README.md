@@ -11,13 +11,16 @@ Flow. See [SKILL.md](SKILL.md) for usage.
 
 ## Install
 
-`SKILL.md` refers to the script as
-`~/.pi/agent/skills/github-auth/scripts/get_token.py`, so link this repository
-to that directory (move any existing copy out of `skills/` first):
+Clone this repository, then link it into the skills directory your agent reads.
+Many agents read `~/.agents/skills/`:
 
 ```bash
-ln -s "$(pwd)" ~/.pi/agent/skills/github-auth
+mkdir -p ~/.agents/skills
+ln -s "$(pwd)" ~/.agents/skills/github-auth
 ```
+
+For an agent with its own skills directory, link it there instead. The skill
+does not depend on where it is installed.
 
 ## Layout
 

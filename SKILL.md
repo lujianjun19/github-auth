@@ -16,13 +16,21 @@ Provides a session-cached GitHub OAuth token without requiring a pre-configured 
 
 ---
 
+## Running the script
+
+In the commands below, replace `<skill-dir>` with the absolute path of the
+directory that contains this `SKILL.md`. Commands run from the user's project,
+so a relative `scripts/` path would not be found.
+
+---
+
 ## Get a token (runs Device Flow on first call, returns cached token on subsequent calls)
 
 ```bash
-TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
+TOKEN=$(python3 "<skill-dir>/scripts/get_token.py")
 ```
 
-**All human-readable output goes to stderr** (the Pi terminal shows it).  
+**All human-readable output goes to stderr** (the terminal shows it).  
 **Only the raw token is written to stdout**, so `$TOKEN` captures it cleanly.
 
 **Always capture stdout as shown.** Running the script bare prints the token,
@@ -65,7 +73,7 @@ background copy. Use two separate commands instead. Neither prints the token.
 1. Request a code. The command returns at once:
 
    ```bash
-   python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --start
+   python3 "<skill-dir>/scripts/get_token.py" --start
    ```
 
 2. Show the user the URL and code, then **end your turn** and wait for them to
@@ -73,7 +81,7 @@ background copy. Use two separate commands instead. Neither prints the token.
 3. Collect the token:
 
    ```bash
-   python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --wait
+   python3 "<skill-dir>/scripts/get_token.py" --wait
    ```
 
 4. Use it with `TOKEN=$(...)` as shown below.
@@ -91,17 +99,17 @@ token has the `workflow` scope. Add `--workflow` to request it, only when a
 push needs it:
 
 ```bash
-python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --start --workflow
+python3 "<skill-dir>/scripts/get_token.py" --start --workflow
 # user authorizes
-python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --wait --workflow
-TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --workflow)
+python3 "<skill-dir>/scripts/get_token.py" --wait --workflow
+TOKEN=$(python3 "<skill-dir>/scripts/get_token.py" --workflow)
 ```
 
 This token is cached separately, so other calls keep using the `repo`-only one.
 Revoke it when the push is done:
 
 ```bash
-python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --revoke --workflow
+python3 "<skill-dir>/scripts/get_token.py" --revoke --workflow
 ```
 
 ---
@@ -109,7 +117,7 @@ python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --revoke --workflow
 ## Use the token for git push / pull
 
 ```bash
-TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py) &&
+TOKEN=$(python3 "<skill-dir>/scripts/get_token.py") &&
 TOKEN="$TOKEN" GIT_TERMINAL_PROMPT=0 timeout 120 git \
   -c credential.helper= \
   -c 'credential.https://github.com.helper=!f() { echo username=x-access-token; echo "password=$TOKEN"; }; f' \
@@ -131,7 +139,7 @@ Use the same prefix for `pull`, `fetch` and `ls-remote`.
 ## Use the token for GitHub API calls
 
 ```bash
-TOKEN=$(python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py)
+TOKEN=$(python3 "<skill-dir>/scripts/get_token.py")
 printf 'Authorization: Bearer %s\n' "$TOKEN" |
   curl -s -H @- https://api.github.com/user
 ```
@@ -144,7 +152,7 @@ list.
 ## Check cache status (no auth triggered)
 
 ```bash
-python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --status
+python3 "<skill-dir>/scripts/get_token.py" --status
 ```
 
 ---
@@ -155,7 +163,7 @@ Delete the local caches only. **The tokens stay valid on GitHub.** Add
 `--workflow` to clear only that token.
 
 ```bash
-python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --clear
+python3 "<skill-dir>/scripts/get_token.py" --clear
 ```
 
 ---
@@ -167,7 +175,7 @@ one may have leaked. This cannot be undone, and GitHub notifies the account
 owner. Add `--workflow` to revoke only that token.
 
 ```bash
-python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --revoke
+python3 "<skill-dir>/scripts/get_token.py" --revoke
 ```
 
 GitHub only acknowledges the request and processes it afterwards.
