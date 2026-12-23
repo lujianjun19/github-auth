@@ -4,7 +4,8 @@ GitHub Device Flow — session-scoped token helper.
 
 Usage:
   python3 get_token.py            # get (or reuse) token; prints to stdout
-  python3 get_token.py --clear    # revoke session cache (logout)
+  python3 get_token.py --clear    # delete the local cache; token stays valid
+  python3 get_token.py --revoke   # revoke the token on GitHub, then delete it
   python3 get_token.py --status   # show cache state without triggering auth
 
 Token is cached in TOKEN_FILE for the lifetime of the OS session (/tmp is
@@ -19,6 +20,7 @@ import json
 import stat
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import urllib.parse
 
@@ -29,6 +31,7 @@ SCOPE       = "repo"
 TOKEN_FILE  = "/tmp/.pi_github_token"  # session lifetime (cleared on reboot)
 DEVICE_URL  = "https://github.com/login/device/code"
 TOKEN_URL   = "https://github.com/login/oauth/access_token"
+REVOKE_URL  = "https://api.github.com/credentials/revoke"
 
 # ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -86,6 +89,26 @@ def _clear_token() -> None:
         print("🗑️  GitHub session token cleared.", file=sys.stderr)
     except FileNotFoundError:
         print("ℹ️  No cached token found.", file=sys.stderr)
+
+
+def _revoke_token() -> None:
+    token = _load_cached()
+    if not token:
+        print("ℹ️  No cached token to revoke.", file=sys.stderr)
+        return
+    # Must be unauthenticated: GitHub answers 403 to authenticated requests.
+    req = urllib.request.Request(
+        REVOKE_URL,
+        data=json.dumps({"credentials": [token]}).encode(),
+        headers={"Accept": "application/vnd.github+json",
+                 "Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=15).close()
+    except urllib.error.URLError as e:  # includes HTTPError
+        print(f"❌  Revocation failed, token kept in cache: {e}", file=sys.stderr)
+        sys.exit(1)
+    print("✅  GitHub accepted the revocation request.", file=sys.stderr)
+    _clear_token()
 
 
 def _device_flow() -> str:
@@ -148,6 +171,10 @@ def main() -> None:
 
     if "--clear" in args:
         _clear_token()
+        return
+
+    if "--revoke" in args:
+        _revoke_token()
         return
 
     if "--status" in args:

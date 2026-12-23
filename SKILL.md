@@ -82,9 +82,25 @@ python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --status
 
 ## Clear the session token (logout)
 
+Delete the local cache only. **The token stays valid on GitHub.**
+
 ```bash
 python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --clear
 ```
+
+---
+
+## Revoke the token
+
+Invalidate the cached token on GitHub and delete the cache, for example when
+it may have leaked. This cannot be undone, and GitHub notifies the account
+owner.
+
+```bash
+python3 ~/.pi/agent/skills/github-auth/scripts/get_token.py --revoke
+```
+
+GitHub only acknowledges the request and processes it afterwards.
 
 ---
 
