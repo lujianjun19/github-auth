@@ -42,7 +42,7 @@ blocks and polls automatically.  When authorization succeeds it prints
 On subsequent calls within the same session it prints:
 
 ```
-ℹ️   Reusing cached GitHub token (ghp_ab…cdef)
+ℹ️   Reusing cached GitHub token.
 ```
 
 and returns the cached value immediately — **no browser action needed**.

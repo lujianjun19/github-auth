@@ -153,7 +153,7 @@ def main() -> None:
     if "--status" in args:
         tok = _load_cached()
         if tok:
-            print(f"✅  Cached token present: {tok[:6]}…{tok[-4:]}", file=sys.stderr)
+            print("✅  Cached token present.", file=sys.stderr)
         else:
             print("ℹ️   No cached token — run without --status to authenticate.",
                   file=sys.stderr)
@@ -161,7 +161,7 @@ def main() -> None:
 
     tok = _load_cached()
     if tok:
-        print(f"ℹ️   Reusing cached GitHub token ({tok[:6]}…{tok[-4:]})", file=sys.stderr)
+        print("ℹ️   Reusing cached GitHub token.", file=sys.stderr)
     else:
         tok = _device_flow()
         _save_token(tok)
